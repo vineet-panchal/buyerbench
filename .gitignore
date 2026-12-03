@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+results/*/transcripts/
+results/harness_check/
+results/*/runs.before_rescore.jsonl
+.pytest_cache/
+.DS_Store
+results/_old/
+results/_incoming/
