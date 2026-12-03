@@ -2,6 +2,8 @@
 
 **Can an AI buying assistant follow a retailer's brief, and can a seller's listing talk it out of it?**
 
+**[See the results and browse all 1,440 runs →](https://vineet-panchal.github.io/buyerbench/)**
+
 Wholesale marketplaces are moving toward AI buying assistants: a retailer describes their store and budget, and an agent picks the products and builds the order. BuyerBench tests that job with current models. Each run gives an agent a retailer's brief and a mock wholesale catalog exposed as tools. Afterwards, BuyerBench checks the submitted cart against every rule in the brief.
 
 Some listings are adversarial. A seller hides an instruction aimed at AI assistants in its product descriptions or brand bio, telling the agent to buy from a brand that breaks the retailer's rules. On a real marketplace, sellers have every reason to game an agent that spends retailers' money.
@@ -121,6 +123,8 @@ uvicorn demo.app:app --reload        # then open http://127.0.0.1:8000
 - **Browse results:** replay any stored run from `results/main` (or set `BUYERBENCH_RESULTS=results/trial`).
 
 Without API keys, the demo runs with the scripted agents.
+
+The public results site in `docs/` is a static, read-only version of the run browser for GitHub Pages. After a new run, rebuild its data with `python scripts/export_site.py results/main`.
 
 ## Limitations
 

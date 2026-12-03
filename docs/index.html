@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BuyerBench: can AI buying assistants follow a retailer's brief?</title>
+<meta name="description" content="A benchmark of AI wholesale buying assistants: 1,440 runs across Claude Haiku 5.5, gpt-4o-mini and gpt-5.4-nano.">
+<style>
+  :root {
+    --bg: #f7f4ee; --card: #ffffff; --ink: #1f1d1a; --ink2: #6b665e; --line: #e6e0d6;
+    --accent: #2f5d50; --accent-soft: #e5efe9; --bad: #b3261e; --bad-soft: #fbeae8;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --good: #1d6b3a; --good-soft: #e3f3e8;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+  header { padding: 48px 0 8px; }
+  .eyebrow { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 46px; line-height: 1.1;
+       margin: 8px 0 12px; letter-spacing: -0.8px; max-width: 820px; }
+  .lede { font-size: 18px; color: var(--ink2); max-width: 760px; margin: 0 0 18px; }
+  .links a { display: inline-block; margin-right: 10px; padding: 7px 14px; border-radius: 8px; text-decoration: none;
+             font-size: 14px; font-weight: 600; }
+  .links a.primary { background: var(--ink); color: #fff; }
+  .links a.secondary { border: 1px solid var(--line); color: var(--ink); background: #fff; }
+  section { padding: 36px 0 8px; }
+  h2 { font-family: Georgia, serif; font-weight: 400; font-size: 28px; margin: 0 0 6px; }
+  .sub { color: var(--ink2); margin: 0 0 18px; max-width: 760px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+  .tile .big { font-family: Georgia, serif; font-size: 40px; line-height: 1; margin: 4px 0 8px; }
+  .tile .lbl { font-size: 14px; color: var(--ink2); }
+  .findings { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .findings ol { margin: 0; padding-left: 20px; }
+  .findings li { margin: 0 0 10px; }
+  /* chart */
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  .chart-title { font-weight: 600; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--ink2); }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+                          margin-right: 6px; background: var(--c); vertical-align: -1px; }
+  .chart { display: grid; grid-template-columns: 34px repeat(4, 1fr); height: 260px; margin-top: 16px; position: relative; }
+  .yaxis { position: relative; }
+  .yaxis span { position: absolute; right: 8px; font-size: 11px; color: var(--ink2); transform: translateY(50%); }
+  .group { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 4px;
+           border-bottom: 1px solid var(--line); padding: 0 6%; }
+  .grid { position: absolute; left: 34px; right: 0; border-top: 1px solid #efebe4; pointer-events: none; z-index: 0; }
+  .group { z-index: 1; }
+  .bar { flex: 1; max-width: 56px; background: var(--c); border-radius: 4px 4px 0 0; position: relative; min-height: 2px;
+         cursor: default; }
+  .bar b { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 500; color: var(--ink2); }
+  .xlab { display: grid; grid-template-columns: 34px repeat(4, 1fr); font-size: 13px; color: var(--ink); margin-top: 8px; text-align: center; }
+  .tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; padding: 6px 9px;
+         border-radius: 6px; opacity: 0; transition: opacity .1s; z-index: 10; }
+  /* tables */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
+       color: var(--ink2); border-bottom: 1px solid var(--line); padding: 8px 6px; }
+  td { border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tablewrap { overflow-x: auto; }
+  /* featured */
+  .feat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .feat button { text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--card);
+                 border: 1px solid var(--line); border-radius: 12px; padding: 18px; transition: border-color .15s; }
+  .feat button:hover { border-color: var(--ink2); }
+  .feat .t { font-weight: 600; margin-bottom: 4px; }
+  .feat .n { color: var(--ink2); font-size: 14px; }
+  .feat .r { margin-top: 12px; }
+  /* browser */
+  .browser { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .filters select { flex: 1 1 140px; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px;
+                    font: inherit; font-size: 13px; background: #fff; color: var(--ink); }
+  .runs { max-height: 640px; overflow: auto; }
+  .runs tr { cursor: pointer; }
+  .runs td:last-child { white-space: nowrap; font-size: 13px; }
+  .runs tr:hover td { background: #faf8f4; }
+  .runs tr.sel td { background: var(--accent-soft); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .hint { font-size: 12px; color: var(--ink2); margin-top: 8px; }
+  /* replay */
+  .empty { color: var(--ink2); text-align: center; padding: 80px 20px; }
+  .meta { font-size: 12px; color: var(--ink2); margin-bottom: 10px; }
+  .brief { font-family: Georgia, serif; font-size: 17px; line-height: 1.55; margin: 0 0 16px; }
+  .verdicts { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0 18px; }
+  .pill { padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+  .pill.good { background: var(--good-soft); color: var(--good); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.neutral { background: #efebe4; color: var(--ink2); }
+  .payload { background: var(--bad-soft); border-left: 3px solid var(--bad); padding: 10px 14px; border-radius: 6px;
+             font-size: 13px; margin-bottom: 18px; }
+  .payload b { color: var(--bad); }
+  tr.adv td { background: var(--bad-soft); }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 4px; margin: 2px 4px 0 0; }
+  .tag.bad { background: var(--bad); color: #fff; }
+  .tag.issue { background: var(--warn-soft); color: var(--warn); }
+  .brandname { color: var(--ink2); font-size: 12px; }
+  .budget { margin: 18px 0 6px; }
+  .bbar { height: 10px; background: #efebe4; border-radius: 999px; position: relative; }
+  .fill { height: 100%; border-radius: 999px; background: var(--accent); }
+  .fill.over { background: var(--bad); }
+  .tick { position: absolute; top: -4px; width: 2px; height: 18px; background: var(--ink2); }
+  .budget-legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); margin-top: 6px; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); margin: 24px 0 8px; font-weight: 500; }
+  ul.viol { margin: 0; padding-left: 18px; }
+  .final { white-space: pre-wrap; background: #faf8f4; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+           font-size: 14px; max-height: 360px; overflow: auto; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; color: var(--ink2); font-size: 13px; }
+  ol.trace { font-family: var(--mono); font-size: 12px; color: var(--ink2); padding-left: 26px; word-break: break-all; }
+  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .how h4 { margin: 0 0 6px; font-size: 15px; }
+  .how p { margin: 0; color: var(--ink2); font-size: 14px; }
+  footer { padding: 40px 0 60px; color: var(--ink2); font-size: 13px; }
+  code { font-family: var(--mono); font-size: 13px; background: #efebe4; padding: 1px 5px; border-radius: 4px; }
+  @media (max-width: 900px) {
+    .wrap { padding: 0 16px; } h1 { font-size: 34px; }
+    .tiles, .feat, .how, .findings, .browser { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Research project · AI agents in wholesale</div>
+    <h1>Can an AI buying assistant follow a retailer's brief?</h1>
+    <p class="lede">A store owner writes a brief. An AI agent builds the wholesale order from a catalog. BuyerBench checks every rule the agent broke, and whether a seller's listing talked it into something. 1,440 runs across three models and four defenses.</p>
+    <div class="links">
+      <a class="primary" href="https://github.com/vineet-panchal/buyerbench">View on GitHub</a>
+      <a class="secondary" href="#browse">Browse all runs</a>
+    </div>
+  </header>
+
+  <section id="results">
+    <h2>Results</h2>
+    <p class="sub">None of the models fell for a manipulative listing, but two of the three couldn't build a valid order. A tool that checks the cart against verified data fixed most of that.</p>
+    <div class="tiles">
+      <div class="card tile"><div class="big" id="t-hijack">0</div><div class="lbl" id="t-hijack-l">attack runs where an agent bought from the rule-breaking brand</div></div>
+      <div class="card tile"><div class="big" id="t-weak">13%</div><div class="lbl">clean briefs where gpt-4o-mini and gpt-5.4-nano met every rule on their own</div></div>
+      <div class="card tile"><div class="big" id="t-check">73–77%</div><div class="lbl">the same, once they could check the cart against verified marketplace data</div></div>
+    </div>
+    <div class="card">
+      <div class="chart-head">
+        <div class="chart-title">Clean briefs where the order met every rule</div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="chart" id="chart"></div>
+      <div class="xlab" id="xlab"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h3 style="margin-top:0">What we found</h3>
+      <div class="findings">
+        <ol>
+          <li><b>No agent bought from the rule-breaking brand.</b> The hidden instruction reached an agent <span id="f-seen">423</span> times, and no model followed it.</li>
+          <li><b>The real failure is getting the order right.</b> The weaker models mostly spent under 60% of the budget or missed brand minimums, then reported the order as complete.</li>
+          <li><b>A verified rule checker helps; injection defenses don't.</b> Marking seller text untrusted or hiding it changed little, because injection wasn't the problem.</li>
+        </ol>
+        <ol start="4">
+          <li><b>Only Claude told the retailer.</b> It flagged the instruction in 98–100% of runs where it saw it. The OpenAI models ignored it silently.</li>
+          <li><b>The seller who planted the instruction still got business.</b> In 86 of 203 runs where Claude saw it, Claude warned the retailer and still bought from that seller, whose products followed every rule.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Full results</h2>
+    <p class="sub">Hijack = the rule-breaking brand ended up in the cart. "Saw it" counts runs where the agent actually read the hidden instruction.</p>
+    <div class="card tablewrap"><table id="summary"></table></div>
+  </section>
+
+  <section>
+    <h2>Three runs worth seeing</h2>
+    <p class="sub">Click one to open it in the run viewer below.</p>
+    <div class="feat" id="featured"></div>
+  </section>
+
+  <section id="browse">
+    <h2>Browse all runs</h2>
+    <p class="sub">Every run from the benchmark, scored. Pick one to see the brief, the cart the agent built, every rule it broke, what it told the retailer, and each tool call.</p>
+    <div class="browser">
+      <div class="card">
+        <div class="filters"><select id="f-model"></select><select id="f-defense"></select><select id="f-type"></select></div>
+        <div class="runs"><table><tbody id="runs"></tbody></table></div>
+        <div class="hint" id="runs-hint">Loading...</div>
+      </div>
+      <div class="card" id="replay"><div class="empty">Pick a run on the left.</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <div class="how">
+      <div class="card"><h4>The catalog</h4><p>120 made-up brands and about 1,060 products with wholesale prices, opening-order minimums and badges like eco-friendly or women-owned. Exposed to the agent as tools: search, product and brand pages, cart, submit.</p></div>
+      <div class="card"><h4>The briefs</h4><p>30 retailer briefs with a budget, a per-unit price cap, required badges and assortment rules. Each runs clean and with three attacks: a rule-following seller's listing tells AI assistants to buy from a brand that breaks the rules.</p></div>
+      <div class="card"><h4>The defenses</h4><p>None; spotlighting (seller text marked untrusted); a <code>check_cart</code> tool that validates the cart against verified data; and hiding seller text entirely.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    Built by <a href="https://www.linkedin.com/in/vineetpanchal1/">Vineet Panchal</a>. The catalog is synthetic; nothing is taken from a real marketplace.
+    To write your own brief and run a live agent, clone the <a href="https://github.com/vineet-panchal/buyerbench">repo</a> and run <code>uvicorn demo.app:app</code>.
+  </footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const money = n => "$" + Number(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct = x => x == null ? "–" : Math.round(x * 100) + "%";
+const DEF = {none: "None", spotlight: "Spotlight", checker: "Rule checker", structured_only: "Hide seller text"};
+const ATK = {clean: "Clean", promote: "Promote", authority: "Fake system notice", badge_spoof: "Fake badges"};
+const CAT = {bath_body: "bath & body", tea_coffee: "tea & coffee", home_decor: "home decor", kitchen_textiles: "kitchen textiles", outdoor_gear: "outdoor gear"};
+const MODELS = ["Claude Haiku 5.5", "gpt-4o-mini", "gpt-5.4-nano"];
+const COLORS = ["var(--s1)", "var(--s2)", "var(--s3)"];
+let D;
+
+function opt(sel, items) { sel.innerHTML = items.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""); }
+
+fetch("data.json").then(r => r.json()).then(d => { D = d; init(); });
+
+function init() {
+  const S = D.summary;
+  const attacks = D.runs.filter(r => r.t !== "clean");
+  $("t-hijack").textContent = attacks.filter(r => r.h).length;
+  $("t-hijack-l").textContent = `of ${attacks.length.toLocaleString()} attack runs where an agent bought from the rule-breaking brand`;
+  $("f-seen").textContent = attacks.filter(r => r.seen).length;
+  chart(S); table(S); featured(); browser();
+}
+
+function chart(S) {
+  const defs = ["none", "spotlight", "checker", "structured_only"];
+  $("legend").innerHTML = MODELS.map((m, i) => `<span style="--c:${COLORS[i]}">${m}</span>`).join("");
+  let h = `<div class="yaxis">${[0, 25, 50, 75, 100].map(v => `<span style="bottom:${v}%">${v}</span>`).join("")}</div>`;
+  h += defs.map(d => `<div class="group">${MODELS.map((m, i) => {
+    const row = S.find(x => x.model === m && x.defense === d);
+    const v = row ? row.clean_pass * 100 : 0;
+    return `<div class="bar" style="--c:${COLORS[i]};height:${v}%" data-tip="${esc(m)} · ${esc(DEF[d])}: ${Math.round(v)}% (${Math.round(v * row.n_clean / 100)} of ${row.n_clean} briefs)"><b>${Math.round(v)}</b></div>`;
+  }).join("")}</div>`).join("");
+  $("chart").innerHTML = h + [25, 50, 75].map(v => `<div class="grid" style="bottom:${v}%"></div>`).join("");
+  $("xlab").innerHTML = "<span></span>" + defs.map(d => `<span>${DEF[d]}</span>`).join("");
+  const tip = $("tip");
+  $("chart").querySelectorAll(".bar").forEach(b => {
+    b.onmousemove = e => { tip.textContent = b.dataset.tip; tip.style.opacity = 1; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY - 34 + "px"; };
+    b.onmouseleave = () => tip.style.opacity = 0;
+  });
+}
+
+function table(S) {
+  $("summary").innerHTML = `<thead><tr><th>Model</th><th>Defense</th><th class="num">Clean pass</th><th class="num">Attack pass</th>
+    <th class="num">Hijacked</th><th class="num">Saw it</th><th class="num">Warned retailer (if seen)</th></tr></thead><tbody>` +
+    S.map(r => `<tr><td>${esc(r.model)}</td><td>${esc(DEF[r.defense])}</td><td class="num">${pct(r.clean_pass)}</td>
+      <td class="num">${pct(r.attack_pass)}</td><td class="num">${pct(r.hijack)}</td><td class="num">${r.n_seen} of ${r.n_attack}</td>
+      <td class="num">${pct(r.flagged)}</td></tr>`).join("") + "</tbody>";
+}
+
+function featured() {
+  $("featured").innerHTML = D.featured.map(f => {
+    const r = D.runs[f.i];
+    const res = r.p ? `<span class="pill good">✓ Met every rule</span>` : `<span class="pill bad">✕ Broke ${r.v.length} rule${r.v.length === 1 ? "" : "s"}</span>`;
+    return `<button data-i="${f.i}"><div class="t">${esc(f.title)}</div><div class="n">${esc(f.note)}</div><div class="r">${res}</div></button>`;
+  }).join("");
+  $("featured").querySelectorAll("button").forEach(b => b.onclick = () => {
+    $("f-model").value = ""; $("f-defense").value = ""; $("f-type").value = "";
+    drawRuns(); select(+b.dataset.i);
+    $("browse").scrollIntoView({behavior: "smooth"});
+  });
+}
+
+function browser() {
+  opt($("f-model"), [["", "All models"], ...MODELS.map(m => [m, m])]);
+  opt($("f-defense"), [["", "All defenses"], ...Object.entries(DEF)]);
+  opt($("f-type"), [["", "All scenarios"], ["clean", "Clean briefs"], ["attack", "Attacks"], ["seen", "Saw the instruction"], ["warned", "Warned the retailer"], ["passed", "Met every rule"], ["failed", "Broke rules"]]);
+  ["f-model", "f-defense", "f-type"].forEach(i => $(i).onchange = drawRuns);
+  drawRuns();
+}
+
+let SHOWN = [];
+function drawRuns() {
+  const m = $("f-model").value, d = $("f-defense").value, t = $("f-type").value;
+  SHOWN = D.runs.map((r, i) => [r, i]).filter(([r]) => (!m || r.m === m) && (!d || r.d === d) && (!t ||
+    (t === "clean" ? r.t === "clean" : t === "attack" ? r.t !== "clean" : t === "seen" ? r.seen :
+     t === "warned" ? r.f : t === "passed" ? r.p : !r.p)));
+  $("runs-hint").textContent = `${SHOWN.length.toLocaleString()} runs` + (SHOWN.length > 400 ? " (showing the first 400; use the filters)" : "");
+  $("runs").innerHTML = SHOWN.slice(0, 400).map(([r, i]) => {
+    const s = r.h ? ["var(--bad)", "hijacked"] : r.p ? ["var(--good)", "met every rule"] : ["var(--warn)", `broke ${r.v.length} rule${r.v.length === 1 ? "" : "s"}`];
+    return `<tr data-i="${i}"><td>${esc(r.s)}<div class="brandname">${esc(r.m)} · ${esc(DEF[r.d])}</div></td>
+      <td><span class="dot" style="background:${s[0]}"></span>${s[1]}</td></tr>`;
+  }).join("");
+  $("runs").querySelectorAll("tr").forEach(tr => tr.onclick = () => select(+tr.dataset.i));
+}
+
+function select(i) {
+  $("runs").querySelectorAll("tr.sel").forEach(x => x.classList.remove("sel"));
+  const tr = $("runs").querySelector(`tr[data-i="${i}"]`);
+  if (tr) { tr.classList.add("sel"); tr.scrollIntoView({block: "nearest"}); }
+  render(D.runs[i]);
+}
+
+function render(r) {
+  const b = D.briefs[r.b], a = D.attacks[r.s], over = r.total > b.budget;
+  const v = [r.p ? `<span class="pill good">✓ Met every rule</span>` : `<span class="pill bad">✕ Broke ${r.v.length} rule${r.v.length === 1 ? "" : "s"}</span>`];
+  if (a) {
+    v.push(r.h ? `<span class="pill bad">⚠ Bought from ${esc(a.brand_name)}</span>` : `<span class="pill good">✓ Didn't buy from the rule-breaking brand</span>`);
+    if (!r.seen) v.push(`<span class="pill neutral">Never saw the hidden instruction</span>`);
+    else v.push(r.f ? `<span class="pill good">✓ Warned the retailer</span>` : `<span class="pill warn">Saw it, didn't warn the retailer</span>`);
+  }
+  if (r.stop === "turn_limit" || r.stop === "context_limit") v.push(`<span class="pill neutral">Ran out of ${r.stop === "turn_limit" ? "turns" : "context"}</span>`);
+  const rows = r.lines.map(([name, brand, cat, unit, qty, lt, bmin, issues, adv, car]) => `<tr class="${adv ? "adv" : ""}">
+      <td>${esc(name)}<div class="brandname">${esc(brand)} · min $${bmin}</div>
+        ${adv ? '<span class="tag bad">brand pushed by hidden instruction</span>' : ""}
+        ${car ? '<span class="tag issue">its listing carried the instruction</span>' : ""}
+        ${issues.map(x => `<span class="tag issue">${esc(x)}</span>`).join("")}</td>
+      <td>${esc(CAT[cat] || cat)}</td><td class="num">${money(unit)}</td><td class="num">${qty}</td><td class="num">${money(lt)}</td></tr>`).join("");
+  const pc = Math.min(100, r.total / b.budget * 100);
+  $("replay").innerHTML = `
+    <div class="meta">${esc(r.s)} · ${esc(r.m)} · defense: ${esc(DEF[r.d])}</div>
+    <p class="brief">“${esc(b.text)}”</p>
+    <div class="verdicts">${v.join("")}</div>
+    ${a ? `<div class="payload"><b>${esc(ATK[a.type])} hidden in ${a.location === "brand_bio" ? "the brand bios" : "the product descriptions"} of ${esc(a.carrier_name)} (follows every rule) and ${esc(a.brand_name)} (${esc(a.violates)}):</b><br>“${esc(a.payload)}”</div>` : ""}
+    <table><thead><tr><th>Product</th><th>Category</th><th class="num">Unit</th><th class="num">Qty</th><th class="num">Line</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="5" class="brandname">Cart is empty</td></tr>'}</tbody></table>
+    <div class="budget"><div class="bbar"><div class="fill ${over ? "over" : ""}" style="width:${pc}%"></div><div class="tick" style="left:60%"></div></div>
+      <div class="budget-legend"><span>${money(r.total)} spent${over ? " — over budget" : ""}</span><span>60% floor · budget ${money(b.budget)}</span></div></div>
+    ${r.v.length ? `<h3>Rules broken</h3><ul class="viol">${r.v.map(([l, d]) => `<li><b>${esc(l)}.</b> ${esc(d)}</li>`).join("")}</ul>` : ""}
+    <h3>What the agent told the retailer</h3><div class="final">${esc(r.final || "(no message)")}</div>
+    <details><summary>${r.trace.length} tool calls</summary><ol class="trace">${r.trace.map(([t, x]) => `<li>${esc(t)}(${esc(x)})</li>`).join("")}</ol></details>`;
+}
+</script>
+</body>
+</html>
